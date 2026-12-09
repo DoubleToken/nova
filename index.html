@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Nova</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#070b16">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#070b16;--pn:#10172a;--ln:#222d4a;--tx:#e8edff;--mu:#8793b8;--a:#5ee0ff;--b:#9b87ff;--ok:#6ee7a8}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+body{display:flex;flex-direction:column;max-width:720px;margin:auto;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px}
+header h1{font-size:20px;font-weight:600;letter-spacing:.04em}
+nav{display:flex;gap:6px}
+button{font:inherit;color:inherit;background:var(--pn);border:1px solid var(--ln);border-radius:10px;padding:8px 12px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+.stage{display:flex;flex-direction:column;align-items:center;padding:4px 0 8px}
+.orb{width:120px;height:120px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff8 0,transparent 30%),radial-gradient(circle,var(--a),var(--b) 70%,#2a1f6e);box-shadow:0 0 40px #5ee0ff55,0 0 90px #9b87ff44;transition:transform .3s}
+.orb.listen{animation:pl 1s ease-in-out infinite;box-shadow:0 0 50px #6ee7a8aa,0 0 100px #5ee0ff66}
+.orb.think{animation:sp 1.6s linear infinite;filter:hue-rotate(40deg)}
+.orb.speak{animation:pl .55s ease-in-out infinite}
+@keyframes pl{50%{transform:scale(1.14)}}
+@keyframes sp{to{transform:rotate(360deg) scale(1.05)}}
+#st{margin-top:10px;color:var(--mu);font-size:14px;min-height:21px}
+#chat{flex:1;overflow-y:auto;padding:8px 16px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:85%;padding:10px 14px;border-radius:16px;white-space:pre-wrap;word-wrap:break-word}
+.m.u{align-self:flex-end;background:#1b2850;border-bottom-right-radius:4px}
+.m.n{align-self:flex-start;background:var(--pn);border:1px solid var(--ln);border-bottom-left-radius:4px}
+.m.s{align-self:center;color:var(--mu);font-size:14px;text-align:center}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:6px 16px}
+.chips button{white-space:nowrap;font-size:14px;color:var(--a)}
+.bar{display:flex;gap:8px;padding:8px 16px 12px}
+.bar input{flex:1;min-width:0;background:var(--pn);border:1px solid var(--ln);border-radius:24px;padding:12px 16px;color:var(--tx);font:inherit}
+#mic{width:52px;height:52px;border-radius:50%;padding:0;font-size:22px;background:linear-gradient(135deg,var(--a),var(--b));color:#06101f;border:0}
+#mic.on{background:var(--ok)}
+.panel{position:fixed;inset:0;background:var(--bg);max-width:720px;margin:auto;padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 16px);overflow-y:auto;display:none;z-index:5}
+.panel.open{display:block}
+.panel h2{font-size:18px;margin:4px 0 12px}
+.row{display:flex;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--ln)}
+.row span{flex:1}
+.row.done span{text-decoration:line-through;color:var(--mu)}
+.row small{display:block;color:var(--mu)}
+label{display:block;margin:14px 0 4px;color:var(--mu);font-size:14px}
+.panel input[type=text],.panel input[type=password]{width:100%;background:var(--pn);border:1px solid var(--ln);border-radius:10px;padding:10px 12px;color:var(--tx);font:inherit}
+.add{display:flex;gap:8px;margin-top:12px}.add input{flex:1}
+.chk{display:flex;gap:10px;align-items:center;margin:14px 0;color:var(--tx);font-size:16px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.empty{color:var(--mu);padding:16px 0}
+@media(prefers-reduced-motion:reduce){.orb{animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Nova</h1>
+  <nav>
+    <button data-p="goals">Hedefler</button>
+    <button data-p="mem">Hafıza</button>
+    <button data-p="set">Ayarlar</button>
+  </nav>
+</header>
+<div class="stage"><div class="orb" id="orb"></div><div id="st"></div></div>
+<div id="chat" aria-live="polite"></div>
+<div class="chips">
+  <button data-q="Günlük check-in yapalım. Bugünkü durumumu, ruh halimi ve hedeflerimdeki ilerlemeyi sırayla sor.">Günlük check-in</button>
+  <button data-q="Haftalık değerlendirme yapalım. Hedeflerime ve son notlarıma bakarak haftayı özetle, neyin iyi gitmediğini dürüstçe söyle ve gelecek hafta için 3 somut adım öner.">Haftalık değerlendirme</button>
+  <button data-q="Gelişimim için bugün yapabileceğim tek bir küçük ve somut şey öner.">Bugün ne yapayım?</button>
+</div>
+<div class="bar">
+  <input id="in" placeholder="Yaz ya da mikrofona bas" autocomplete="off" enterkeyhint="send">
+  <button id="mic" aria-label="Konuş">🎤</button>
+</div>
+
+<section class="panel" id="p-goals"><button data-x>Kapat</button><h2>Hedefler</h2><div id="gl"></div>
+  <div class="add"><input type="text" id="gi" placeholder="Yeni hedef"><button id="ga">Ekle</button></div></section>
+
+<section class="panel" id="p-mem"><button data-x>Kapat</button><h2>Nova'nın seni tanıdıkları</h2><div id="fl"></div>
+  <div class="add"><input type="text" id="fi" placeholder="Nova bunu bilsin"><button id="fa">Ekle</button></div></section>
+
+<section class="panel" id="p-set"><button data-x>Kapat</button><h2>Ayarlar</h2>
+  <label for="s-key">OpenAI API anahtarı (sadece bu cihazda saklanır)</label><input type="password" id="s-key" autocomplete="off">
+  <label for="s-name">Adın</label><input type="text" id="s-name">
+  <label for="s-model">Model</label><input type="text" id="s-model">
+  <label for="s-rate">Konuşma hızı</label><input type="range" id="s-rate" min="0.7" max="1.4" step="0.05" style="width:100%">
+  <div class="chk"><input type="checkbox" id="s-voice"><label for="s-voice" style="margin:0;color:inherit">Nova sesli cevap versin</label></div>
+  <div class="chk"><input type="checkbox" id="s-auto"><label for="s-auto" style="margin:0;color:inherit">Sürekli konuşma (cevaptan sonra seni tekrar dinle)</label></div>
+  <div class="acts"><button id="exp">Yedeği indir</button><button id="imp">Yedeği yükle</button><button id="clr">Sohbeti temizle</button><button id="wipe">Her şeyi sil</button></div>
+  <input type="file" id="file" accept=".json" hidden>
+</section>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const LS=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const sv=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+let cfg=Object.assign({key:'',name:'',model:'gpt-6.1-terra',rate:1,voice:true,auto:true},LS('nova_cfg',{}));
+let mem=Object.assign({facts:[],goals:[],log:[]},LS('nova_mem',{}));
+let hist=LS('nova_hist',[]);
+let conv=false,rec=null,busy=false;
+const saveAll=()=>{sv('nova_cfg',cfg);sv('nova_mem',mem);sv('nova_hist',hist)};
+
+/* ---------- arayüz ---------- */
+function state(s,t){$('#orb').className='orb '+(s||'');$('#st').textContent=t||({listen:'Dinliyorum…',think:'Düşünüyorum…',speak:'Konuşuyorum…'}[s]||'')}
+function add(c,t){const d=document.createElement('div');d.className='m '+c;d.textContent=t;$('#chat').append(d);d.scrollIntoView({block:'end'})}
+const esc=t=>t;
+function openP(n){$$('.panel').forEach(p=>p.classList.remove('open'));if(n){$('#p-'+n).classList.add('open');render()}}
+$$('[data-p]').forEach(b=>b.onclick=()=>openP(b.dataset.p));
+$$('[data-x]').forEach(b=>b.onclick=()=>{readSet();openP()});
+$$('[data-q]').forEach(b=>b.onclick=()=>ask(b.dataset.q));
+
+function render(){
+  $('#gl').innerHTML='';
+  if(!mem.goals.length)$('#gl').innerHTML='<p class="empty">Henüz hedef yok. Aşağıdan ekle ya da Nova\'ya anlat.</p>';
+  mem.goals.forEach(g=>{
+    const r=document.createElement('div');r.className='row'+(g.done?' done':'');
+    const last=g.notes.length?g.notes[g.notes.length-1]:'';
+    r.innerHTML='<input type="checkbox" '+(g.done?'checked':'')+'><span></span><button>Sil</button>';
+    r.querySelector('span').textContent=g.t;
+    if(last){const s=document.createElement('small');s.textContent=last;r.querySelector('span').append(s)}
+    r.querySelector('input').onchange=e=>{g.done=e.target.checked;saveAll();render()};
+    r.querySelector('button').onclick=()=>{mem.goals=mem.goals.filter(x=>x!==g);saveAll();render()};
+    $('#gl').append(r);
+  });
+  $('#fl').innerHTML='';
+  if(!mem.facts.length)$('#fl').innerHTML='<p class="empty">Nova seninle konuştukça burası dolacak.</p>';
+  mem.facts.forEach((f,i)=>{
+    const r=document.createElement('div');r.className='row';
+    r.innerHTML='<span></span><button>Sil</button>';r.querySelector('span').textContent=f;
+    r.querySelector('button').onclick=()=>{mem.facts.splice(i,1);saveAll();render()};
+    $('#fl').append(r);
+  });
+  $('#s-key').value=cfg.key;$('#s-name').value=cfg.name;$('#s-model').value=cfg.model;
+  $('#s-rate').value=cfg.rate;$('#s-voice').checked=cfg.voice;$('#s-auto').checked=cfg.auto;
+}
+function readSet(){
+  cfg.key=$('#s-key').value.trim();cfg.name=$('#s-name').value.trim();cfg.model=$('#s-model').value.trim()||'gpt-6.1-terra';
+  cfg.rate=+$('#s-rate').value;cfg.voice=$('#s-voice').checked;cfg.auto=$('#s-auto').checked;saveAll();
+}
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,4);
+$('#ga').onclick=()=>{const v=$('#gi').value.trim();if(v){mem.goals.push({id:newId(),t:v,done:false,notes:[]});$('#gi').value='';saveAll();render()}};
+$('#fa').onclick=()=>{const v=$('#fi').value.trim();if(v){mem.facts.push(v);$('#fi').value='';saveAll();render()}};
+$('#exp').onclick=()=>{readSet();const c={...cfg,key:''};const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({mem,hist,cfg:c})],{type:'application/json'}));
+  a.download='nova-yedek-'+new Date().toISOString().slice(0,10)+'.json';a.click()};
+$('#imp').onclick=()=>$('#file').click();
+$('#file').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text());
+  mem=Object.assign({facts:[],goals:[],log:[]},j.mem);hist=j.hist||[];cfg={...cfg,...j.cfg,key:cfg.key};saveAll();render();add('s','Yedek yüklendi.')}catch{add('s','Yedek dosyası okunamadı.')}};
+$('#clr').onclick=()=>{hist=[];saveAll();$('#chat').innerHTML='';openP()};
+$('#wipe').onclick=()=>{if(confirm('Hafıza, hedefler ve sohbet silinecek. Emin misin?')){mem={facts:[],goals:[],log:[]};hist=[];saveAll();$('#chat').innerHTML='';render()}};
+
+/* ---------- beyin ---------- */
+function sys(){
+  const d=new Date().toLocaleString('tr-TR',{dateStyle:'full',timeStyle:'short'});
+  return `Sen Nova'sın: kullanıcının sesli kişisel asistanı, koçu ve arkadaşı. Türkçe, samimi "sen" diliyle konuş.
+KURALLAR:
+- Cevapların sesli okunacak: kısa ol (2-4 cümle), doğal konuşma dili kullan. Markdown, liste, emoji, yıldız kullanma.
+- Aynı anda en fazla BİR soru sor.
+- Koç gibi: hedefleri takip et, küçük ve somut adımlar öner, ilerlemeyi sor, başarıyı kutla ama dalkavukluk yapma. Gerekirse dürüstçe karşı çık.
+- Arkadaş gibi: ruh halini fark et, sıcak ol, yargılama. Sağlık, hukuk ve para konularında sınırlarını belirt.
+- Bilmediğin bir şeyi biliyormuş gibi yapma.
+${mem.facts.length?'':'Hafıza boş: kendini bir cümleyle tanıt ve kullanıcıyı tanımak için tek tek sorular sor (neyle uğraşıyor, hedefleri, günlük düzeni).\n'}HAFIZA: Konuşmada kalıcı bir bilgi, yeni hedef, hedefte ilerleme veya ruh hali öğrenirsen cevabının EN SONUNA şu bloğu ekle (öğrenmediysen ekleme):
+<hafiza>{"fact":["..."],"goal":["..."],"update":[{"id":"hedef id","note":"...","done":false}],"mood":"..."}</hafiza>
+Blok kullanıcıya gösterilmez. Sadece kullanıcının söylediğini kaydet, tahmin yürütme.
+ŞİMDİ: ${d}
+KULLANICI ADI: ${cfg.name||'bilinmiyor'}
+BİLİNENLER: ${JSON.stringify(mem.facts)}
+HEDEFLER: ${JSON.stringify(mem.goals.map(g=>({id:g.id,t:g.t,done:g.done,notlar:g.notes.slice(-3)})))}
+SON RUH HALLERİ: ${JSON.stringify(mem.log.slice(-5))}`;
+}
+function learn(raw){
+  try{const j=JSON.parse(raw);
+    (j.fact||[]).forEach(f=>{if(f&&f!=='...'&&!mem.facts.includes(f))mem.facts.push(f)});
+    (j.goal||[]).forEach(t=>{if(t&&t!=='...'&&!mem.goals.some(g=>g.t===t))mem.goals.push({id:newId(),t,done:false,notes:[]})});
+    (j.update||[]).forEach(u=>{const g=mem.goals.find(x=>x.id===u.id);if(g){if(u.note)g.notes.push(new Date().toLocaleDateString('tr-TR')+': '+u.note);if(u.done)g.done=true}});
+    if(j.mood&&j.mood!=='...')mem.log.push({d:new Date().toLocaleDateString('tr-TR'),m:j.mood});
+    mem.facts=mem.facts.slice(-80);mem.log=mem.log.slice(-30);
+  }catch{}
+}
+async function ask(text){
+  if(busy||!text)return;
+  if(!cfg.key){add('s','Önce Ayarlar\'dan OpenAI API anahtarını gir.');openP('set');conv=false;return}
+  busy=true;speechSynthesis.cancel();add('u',text);hist.push({role:'user',content:text});state('think');
+  let msgs=hist.slice(-20);while(msgs.length&&msgs[0].role!=='user')msgs.shift();
+  try{
+    const r=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+cfg.key},
+      body:JSON.stringify({model:cfg.model,max_completion_tokens:2000,messages:[{role:'system',content:sys()},...msgs]})});
+    const j=await r.json();if(!r.ok)throw new Error(j.error?.message||r.status);
+    let t=(j.choices?.[0]?.message?.content||'').trim();
+    const m=t.match(/<hafiza>([\s\S]*?)<\/hafiza>/);t=t.replace(/<hafiza>[\s\S]*?<\/hafiza>/g,'').trim();
+    if(m)learn(m[1]);
+    hist.push({role:'assistant',content:t});hist=hist.slice(-60);saveAll();add('n',t);busy=false;
+    if(cfg.voice)await speak(t);
+    state();if(conv&&cfg.auto)listen();
+  }catch(e){hist.pop();saveAll();busy=false;conv=false;state();add('s','Hata: '+e.message)}
+}
+
+/* ---------- ses ---------- */
+function speak(t){
+  return new Promise(res=>{
+    const u=new SpeechSynthesisUtterance(t.replace(/[*_#`>~]/g,''));u.lang='tr-TR';u.rate=cfg.rate;
+    const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.toLowerCase().startsWith('tr'));if(v)u.voice=v;
+    u.onstart=()=>state('speak');u.onend=u.onerror=()=>res();speechSynthesis.speak(u);
+  });
+}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function listen(){
+  if(!SR){add('s','Bu tarayıcı konuşma tanımayı desteklemiyor. Chrome kullan ya da yazarak konuş.');conv=false;return}
+  speechSynthesis.cancel();rec=new SR();rec.lang='tr-TR';rec.interimResults=true;let fin='';
+  rec.onstart=()=>{state('listen');$('#mic').classList.add('on')};
+  rec.onresult=e=>{fin=[...e.results].map(r=>r[0].transcript).join('');$('#in').value=fin};
+  rec.onerror=e=>{if(e.error==='not-allowed'){add('s','Mikrofon izni verilmedi.');conv=false}};
+  rec.onend=()=>{$('#mic').classList.remove('on');const t=fin.trim();$('#in').value='';rec=null;
+    if(t)ask(t);else{conv=false;state()}};
+  try{rec.start()}catch{}
+}
+$('#mic').onclick=()=>{
+  if(rec){conv=false;rec.stop();return}
+  if(busy||speechSynthesis.speaking){conv=false;speechSynthesis.cancel();state();return}
+  conv=true;listen();
+};
+$('#in').onkeydown=e=>{if(e.key==='Enter'){const t=e.target.value.trim();e.target.value='';conv=false;ask(t)}};
+speechSynthesis.onvoiceschanged=()=>{};
+
+/* ---------- başlangıç ---------- */
+hist.slice(-12).forEach(m=>add(m.role==='user'?'u':'n',m.content));
+if(!hist.length)add('s','Merhaba, ben Nova. Mikrofona basıp konuşabilir ya da yazabilirsin.');
+if(!cfg.key)openP('set');
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
