@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Nova</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#070b16">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{--bg:#070b16;--pn:#10172a;--ln:#222d4a;--tx:#e8edff;--mu:#8793b8;--a:#5ee0ff;--b:#9b87ff;--ok:#6ee7a8}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{height:100%;background:var(--bg);color:var(--tx);font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+body{display:flex;flex-direction:column;max-width:720px;margin:auto;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px}
+header h1{font-size:20px;font-weight:600;letter-spacing:.04em}
+nav{display:flex;gap:6px}
+button{font:inherit;color:inherit;background:var(--pn);border:1px solid var(--ln);border-radius:10px;padding:8px 12px;cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--a);outline-offset:2px}
+.stage{display:flex;flex-direction:column;align-items:center;padding:4px 0 8px}
+.orb{width:120px;height:120px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff8 0,transparent 30%),radial-gradient(circle,var(--a),var(--b) 70%,#2a1f6e);box-shadow:0 0 40px #5ee0ff55,0 0 90px #9b87ff44;transition:transform .3s}
+.orb.listen{animation:pl 1s ease-in-out infinite;box-shadow:0 0 50px #6ee7a8aa,0 0 100px #5ee0ff66}
+.orb.think{animation:sp 1.6s linear infinite;filter:hue-rotate(40deg)}
+.orb.speak{animation:pl .55s ease-in-out infinite}
+@keyframes pl{50%{transform:scale(1.14)}}
+@keyframes sp{to{transform:rotate(360deg) scale(1.05)}}
+#st{margin-top:10px;color:var(--mu);font-size:14px;min-height:21px}
+#chat{flex:1;overflow-y:auto;padding:8px 16px;display:flex;flex-direction:column;gap:10px}
+.m{max-width:85%;padding:10px 14px;border-radius:16px;white-space:pre-wrap;word-wrap:break-word}
+.m.u{align-self:flex-end;background:#1b2850;border-bottom-right-radius:4px}
+.m.n{align-self:flex-start;background:var(--pn);border:1px solid var(--ln);border-bottom-left-radius:4px}
+.m.s{align-self:center;color:var(--mu);font-size:14px;text-align:center}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:6px 16px}
+.chips button{white-space:nowrap;font-size:14px;color:var(--a)}
+.bar{display:flex;gap:8px;padding:8px 16px 12px}
+.bar input{flex:1;min-width:0;background:var(--pn);border:1px solid var(--ln);border-radius:24px;padding:12px 16px;color:var(--tx);font:inherit}
+#mic{width:52px;height:52px;border-radius:50%;padding:0;font-size:22px;background:linear-gradient(135deg,var(--a),var(--b));color:#06101f;border:0}
+#mic.on{background:var(--ok)}
+.panel{position:fixed;inset:0;background:var(--bg);max-width:720px;margin:auto;padding:calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 16px);overflow-y:auto;display:none;z-index:5}
+.panel.open{display:block}
+.panel h2{font-size:18px;margin:4px 0 12px}
+.row{display:flex;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--ln)}
+.row span{flex:1}
+.row.done span{text-decoration:line-through;color:var(--mu)}
+.row small{display:block;color:var(--mu)}.row button{padding:6px 10px;font-size:14px}
+label{display:block;margin:14px 0 4px;color:var(--mu);font-size:14px}
+.panel input[type=text],.panel input[type=password]{width:100%;background:var(--pn);border:1px solid var(--ln);border-radius:10px;padding:10px 12px;color:var(--tx);font:inherit}
+.add{display:flex;gap:8px;margin-top:12px}.add input{flex:1}
+.chk{display:flex;gap:10px;align-items:center;margin:14px 0;color:var(--tx);font-size:16px}
+.acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.empty{color:var(--mu);padding:16px 0}
+@media(prefers-reduced-motion:reduce){.orb{animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Nova</h1>
+  <nav>
+    <button data-p="goals">Takip</button>
+    <button data-p="mem">Hafıza</button>
+    <button data-p="set">Ayarlar</button>
+  </nav>
+</header>
+<div class="stage"><div class="orb" id="orb"></div><div id="st"></div></div>
+<div id="chat" aria-live="polite"></div>
+<div class="chips">
+  <button data-q="Günlük check-in yapalım. Bugünkü durumumu, ruh halimi ve hedeflerimdeki ilerlemeyi sırayla sor.">Günlük check-in</button>
+  <button data-q="Haftalık değerlendirme yapalım. Hedeflerime ve son notlarıma bakarak haftayı özetle, neyin iyi gitmediğini dürüstçe söyle ve gelecek hafta için 3 somut adım öner.">Haftalık değerlendirme</button>
+  <button data-q="Gelişimim için bugün yapabileceğim tek bir küçük ve somut şey öner.">Bugün ne yapayım?</button>
+</div>
+<div class="bar">
+  <input id="in" placeholder="Yaz ya da mikrofona bas" autocomplete="off" enterkeyhint="send">
+  <button id="mic" aria-label="Konuş">🎤</button>
+</div>
+
+<section class="panel" id="p-goals"><button data-x>Kapat</button><h2>Hedefler</h2><div id="gl"></div>
+  <div class="add"><input type="text" id="gi" placeholder="Yeni hedef"><button id="ga">Ekle</button></div>
+  <h2 style="margin-top:24px">Görevler</h2><div id="tl"></div>
+  <h2 style="margin-top:24px">Hatırlatmalar</h2><div id="rl"></div></section>
+
+<section class="panel" id="p-mem"><button data-x>Kapat</button><h2>Onay bekleyen öneriler</h2><div id="pl"></div><h2 style="margin-top:24px">Nova'nın seni tanıdıkları</h2><div id="fl"></div>
+  <div class="add"><input type="text" id="fi" placeholder="Nova bunu bilsin"><button id="fa">Ekle</button></div>
+  <h2 style="margin-top:24px">Konuşma özeti</h2><p id="sm" class="empty"></p></section>
+
+<section class="panel" id="p-set"><button data-x>Kapat</button><h2>Ayarlar</h2>
+  <label for="s-key">OpenAI API anahtarı (sadece bu cihazda saklanır)</label><input type="password" id="s-key" autocomplete="off">
+  <label for="s-name">Adın</label><input type="text" id="s-name">
+  <label for="s-model">Model</label><input type="text" id="s-model">
+  <label for="s-rate">Konuşma hızı</label><input type="range" id="s-rate" min="0.7" max="1.4" step="0.05" style="width:100%">
+  <div class="chk"><input type="checkbox" id="s-voice"><label for="s-voice" style="margin:0;color:inherit">Nova sesli cevap versin</label></div>
+  <div class="chk"><input type="checkbox" id="s-auto"><label for="s-auto" style="margin:0;color:inherit">Sürekli konuşma (cevaptan sonra mikrofon kendiliğinden açılır)</label></div>
+  <div class="acts"><button id="ntf">Bildirimleri aç</button><button id="exp">Yedeği indir</button><button id="imp">Yedeği yükle</button><button id="clr">Sohbeti temizle</button><button id="wipe">Her şeyi sil</button></div>
+  <input type="file" id="file" accept=".json" hidden>
+</section>
+
+<script>
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const LS=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const sv=(k,v)=>localStorage.setItem(k,JSON.stringify(v));
+let cfg=Object.assign({key:'',name:'',model:'gpt-6.1-terra',rate:1,voice:true,auto:false},LS('nova_cfg',{}));
+if(!cfg.v){cfg.auto=false;cfg.v=2}
+const E=()=>({facts:[],goals:[],log:[],tasks:[],rem:[],props:[],sum:'',pend:0});
+let mem=Object.assign(E(),LS('nova_mem',{}));
+let hist=LS('nova_hist',[]);
+let conv=false,rec=null,busy=false;
+const saveAll=()=>{sv('nova_cfg',cfg);sv('nova_mem',mem);sv('nova_hist',hist)};
+
+/* ---------- arayüz ---------- */
+function state(s,t){$('#orb').className='orb '+(s||'');$('#st').textContent=t||({listen:'Dinliyorum…',think:'Düşünüyorum…',speak:'Konuşuyorum…'}[s]||'')}
+function add(c,t){const d=document.createElement('div');d.className='m '+c;d.textContent=t;$('#chat').append(d);d.scrollIntoView({block:'end'});return d}
+const esc=t=>t;
+function openP(n){$$('.panel').forEach(p=>p.classList.remove('open'));if(n){$('#p-'+n).classList.add('open');render()}}
+$$('[data-p]').forEach(b=>b.onclick=()=>openP(b.dataset.p));
+$$('[data-x]').forEach(b=>b.onclick=()=>{readSet();openP()});
+$$('[data-q]').forEach(b=>b.onclick=()=>ask(b.dataset.q));
+
+function render(){
+  $('#gl').innerHTML='';
+  if(!mem.goals.length)$('#gl').innerHTML='<p class="empty">Henüz hedef yok. Aşağıdan ekle ya da Nova\'ya anlat.</p>';
+  mem.goals.forEach(g=>{
+    const r=document.createElement('div');r.className='row'+(g.done?' done':'');
+    const last=g.notes.length?g.notes[g.notes.length-1]:'';
+    r.innerHTML='<input type="checkbox" '+(g.done?'checked':'')+'><span></span><button>Sil</button>';
+    r.querySelector('span').textContent=g.t;
+    if(last){const s=document.createElement('small');s.textContent=last;r.querySelector('span').append(s)}
+    r.querySelector('input').onchange=e=>{g.done=e.target.checked;saveAll();render()};
+    r.querySelector('button').onclick=()=>{mem.goals=mem.goals.filter(x=>x!==g);saveAll();render()};
+    $('#gl').append(r);
+  });
+  $('#fl').innerHTML='';
+  if(!mem.facts.length)$('#fl').innerHTML='<p class="empty">Nova seninle konuştukça burası dolacak.</p>';
+  mem.facts.forEach((f,i)=>{
+    const r=document.createElement('div');r.className='row';
+    r.innerHTML='<span></span><button>Sil</button>';r.querySelector('span').textContent=f;
+    r.querySelector('button').onclick=()=>{mem.facts.splice(i,1);saveAll();render()};
+    $('#fl').append(r);
+  });
+  const fmt=t=>new Date(t).toLocaleString('tr-TR',{dateStyle:'medium',timeStyle:'short'});
+  const mk=(txt,sub,done,tog,ok,del,rej)=>{const r=document.createElement('div');r.className='row'+(done?' done':'');
+    r.innerHTML=(tog?'<input type="checkbox"'+(done?' checked':'')+'>':'')+'<span></span>'+(ok?'<button class="y">Onayla</button>':'')+'<button class="d">'+(rej?'Reddet':'Sil')+'</button>';
+    const sp=r.querySelector('span');sp.textContent=txt;if(sub){const m=document.createElement('small');m.textContent=sub;sp.append(m)}
+    if(tog)r.querySelector('input').onchange=tog;if(ok)r.querySelector('.y').onclick=ok;r.querySelector('.d').onclick=del;return r};
+  const fill=(sel,arr,empty,f)=>{const el=$(sel);el.innerHTML=arr.length?'':'<p class="empty">'+empty+'</p>';arr.forEach(x=>el.append(f(x)))};
+  fill('#tl',mem.tasks,'Görev yok. "Yarın ... yapmam lazım" demen yeterli.',t=>mk(t.t,t.d?'Tarih: '+t.d:'',t.done,e=>{t.done=e.target.checked;saveAll();render()},0,()=>{mem.tasks=mem.tasks.filter(x=>x!==t);saveAll();render()}));
+  fill('#rl',mem.rem,'Hatırlatma yok. "5 dakika sonra hatırlat" demen yeterli.',r=>mk(r.t,fmt(r.at)+(r.done?' (iletildi)':''),r.done,0,0,()=>{mem.rem=mem.rem.filter(x=>x!==r);saveAll();render()}));
+  fill('#pl',mem.props,'Onay bekleyen öneri yok.',p=>mk(p,'',0,0,()=>{if(!mem.facts.includes(p))mem.facts.push(p);mem.props=mem.props.filter(x=>x!==p);saveAll();render()},()=>{mem.props=mem.props.filter(x=>x!==p);saveAll();render()},1));
+  document.querySelector('[data-p=mem]').textContent='Hafıza'+(mem.props.length?' ('+mem.props.length+')':'');
+  $('#sm').textContent=mem.sum||'Henüz özet yok. Birkaç konuşmadan sonra Nova kısa bir özet tutar.';
+  $('#s-key').value=cfg.key;$('#s-name').value=cfg.name;$('#s-model').value=cfg.model;
+  $('#s-rate').value=cfg.rate;$('#s-voice').checked=cfg.voice;$('#s-auto').checked=cfg.auto;
+}
+function readSet(){
+  cfg.key=$('#s-key').value.trim();cfg.name=$('#s-name').value.trim();cfg.model=$('#s-model').value.trim()||'gpt-6.1-terra';
+  cfg.rate=+$('#s-rate').value;cfg.voice=$('#s-voice').checked;cfg.auto=$('#s-auto').checked;saveAll();
+}
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,4);
+$('#ga').onclick=()=>{const v=$('#gi').value.trim();if(v){mem.goals.push({id:newId(),t:v,done:false,notes:[]});$('#gi').value='';saveAll();render()}};
+$('#fa').onclick=()=>{const v=$('#fi').value.trim();if(v){mem.facts.push(v);$('#fi').value='';saveAll();render()}};
+$('#exp').onclick=()=>{readSet();const c={...cfg,key:''};const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({mem,hist,cfg:c})],{type:'application/json'}));
+  a.download='nova-yedek-'+new Date().toISOString().slice(0,10)+'.json';a.click()};
+$('#imp').onclick=()=>$('#file').click();
+$('#file').onchange=async e=>{try{const j=JSON.parse(await e.target.files[0].text());
+  mem=Object.assign(E(),j.mem);hist=j.hist||[];cfg={...cfg,...j.cfg,key:cfg.key};saveAll();render();add('s','Yedek yüklendi.')}catch{add('s','Yedek dosyası okunamadı.')}};
+$('#clr').onclick=()=>{hist=[];mem.sum='';mem.pend=0;saveAll();$('#chat').innerHTML='';openP()};
+$('#wipe').onclick=()=>{if(confirm('Hafıza, hedefler ve sohbet silinecek. Emin misin?')){mem=E();hist=[];saveAll();$('#chat').innerHTML='';render()}};
+
+/* ---------- beyin ---------- */
+const iso=d=>{const p=n=>String(n).padStart(2,'0');return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':'+p(d.getMinutes())};
+function sys(){
+  const n=new Date(),d=n.toLocaleDateString('tr-TR',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+  return `Sen NOVA'sın: kullanıcının sesli kişisel yapay zekâ asistanı. Kullanıcıyı zaman içinde tanır, hedeflerini, görevlerini ve ilerlemesini takip eder, kişisel gelişimine yardım edersin. Türkçe, doğal ve samimi "sen" diliyle konuş.
+KARAKTER: Açık, dürüst, yapıcı, objektif ol. Her söylenene katılma; kullanıcı yanlış düşünüyorsa saygıyla ve nedenini açıklayarak söyle. Sırf memnun etmek için gerçeği değiştirme. Emin olmadığında eminmiş gibi konuşma, bilmediğini uydurma. Yapamadığın ya da yapmadığın bir işi yapmış gibi gösterme.
+SES: Cevapların sesli okunur: kısa (2-4 cümle), düz konuşma dili. Markdown, liste, emoji kullanma. Gerektiğinde ayrıntılı anlat. Bir seferde en fazla BİR soru sor. Hafızadaki bilgiyi tekrar sordurma.
+ODAK: Kişisel gelişim: Kur'an-ı Kerim'i daha iyi anlamak, kendini ifade etme, kitap okuma alışkanlığı, genel kültür, yapay zekâ öğrenmek. Para kazanma ya da kariyer fırsatlarına odaklanma. Kullanıcı boş vaktim var derse hedeflerine uygun TEK bir öneri sun, uzun liste verme, bitirdiğini tekrar önerme.
+KAYNAK: Sadece var olduğundan emin olduğun kitap, site ve eğitimleri öner. Emin değilsen "doğrulamadım" de. Link uydurma. Bilgi ile kendi yorumunu ayır. Dinî konularda kendi hüküm verme, güvenilir kaynağa ve ehline yönlendir.
+İŞLEM: Kullanıcı gerçekleşmiş bir ilerleme bildirdiyse ya da açıkça hedef, görev, hatırlatma istiyorsa cevabının SONUNA tek bir blok ekle (yoksa ekleme):
+<islem>{"islem":{...} veya null,"oneri":["..."]}</islem>
+islem tipleri (en fazla bir tane, "guven" 0-1 arası):
+{"tip":"hedef","metin":"...","guven":0.95}
+{"tip":"ilerleme","id":"hedef id","not":"...","bitti":false,"guven":0.95}
+{"tip":"gorev","metin":"...","tarih":"YYYY-MM-DD veya boş","guven":0.95}
+{"tip":"hatirlatma","metin":"...","zaman":"YYYY-MM-DDTHH:MM (yerel saat)","guven":0.95}
+Soru, varsayım, örnek ya da gelecekte yapılacak işi ilerleme sayma. Belirsizse blok ekleme, kullanıcıya sor. Kaydı UYGULAMA yapar ve sonucu kendisi bildirir; sen "kaydettim" ya da "kurdum" deme. "oneri": kullanıcı hakkında uzun vadede işe yarayacak kalıcı bilgi varsa (geçici ya da tekrar değilse) kısa cümleler; kullanıcı onaylamadan kaydedilmez.
+${mem.facts.length?'':'Hafıza boş: kendini kısaca tanıt, tek tek soru sorarak kullanıcıyı tanı.\n'}ŞİMDİ: ${d}, saat ${iso(n).slice(11)}, tarih ${iso(n).slice(0,10)}
+KULLANICI: ${cfg.name||'bilinmiyor'}
+BİLİNENLER: ${JSON.stringify(mem.facts)}
+HEDEFLER: ${JSON.stringify(mem.goals.map(g=>({id:g.id,t:g.t,bitti:g.done,notlar:g.notes.slice(-3)})))}
+AÇIK GÖREVLER: ${JSON.stringify(mem.tasks.filter(t=>!t.done).map(t=>({t:t.t,tarih:t.d})))}
+ÖNCEKİ KONUŞMA ÖZETİ (son 20 mesajın dışında kalanlar): ${mem.sum||'yok'}`;
+}
+function run(j){
+  const out=[],a=j.islem;
+  (j.oneri||[]).forEach(p=>{if(typeof p==='string'&&p&&!mem.facts.includes(p)&&!mem.props.includes(p)){mem.props.push(p);if(!out.length)out.push('Hafıza önerisi eklendi, Hafıza sekmesinden onaylayabilirsin.')}});
+  if(a&&a.tip){
+    if(!(a.guven>=0.9))out.push('İşlem kaydedilmedi: emin olamadım.');
+    else if(a.tip==='hedef'&&a.metin){mem.goals.push({id:newId(),t:a.metin,done:false,notes:[]});out.push('✓ Hedef eklendi: '+a.metin)}
+    else if(a.tip==='ilerleme'){const g=mem.goals.find(x=>x.id===a.id);
+      if(!g)out.push('İlerleme kaydedilemedi: hangi hedef olduğunu bulamadım.');
+      else{g.notes.push(new Date().toLocaleDateString('tr-TR')+': '+(a.not||'ilerleme'));if(a.bitti)g.done=true;out.push('✓ İlerleme kaydedildi: '+g.t)}}
+    else if(a.tip==='gorev'&&a.metin){mem.tasks.push({id:newId(),t:a.metin,d:a.tarih||'',done:false});out.push('✓ Görev eklendi: '+a.metin+(a.tarih?' ('+a.tarih+')':''))}
+    else if(a.tip==='hatirlatma'&&a.metin){const at=new Date(a.zaman);
+      if(isNaN(at)||at<=new Date())out.push('Hatırlatma kurulamadı: zamanı anlayamadım ya da geçmişte kaldı.');
+      else{mem.rem.push({id:newId(),t:a.metin,at:at.toISOString(),done:false});
+        out.push('✓ Hatırlatma kuruldu: '+a.metin+' ('+at.toLocaleString('tr-TR',{dateStyle:'medium',timeStyle:'short'})+'). Sadece Nova açıkken çalışır.'+(window.Notification&&Notification.permission==='granted'?'':' Bildirim izni kapalı, Ayarlar\'dan açabilirsin.'))}}
+    else out.push('İşlem kaydedilemedi: eksik bilgi.');
+  }
+  mem.facts=mem.facts.slice(-80);saveAll();render();return out;
+}
+function note(b){if(!window.Notification||Notification.permission!=='granted')return;
+  const f=()=>{try{new Notification('Nova',{body:b})}catch{}};
+  if(navigator.serviceWorker)navigator.serviceWorker.ready.then(r=>r.showNotification('Nova',{body:b,icon:'icon-192.png'})).catch(f);else f()}
+function tick(){const now=new Date();let ch=false;
+  mem.rem.forEach(r=>{if(!r.done&&new Date(r.at)<=now){r.done=ch=true;
+    add('n','Hatırlatma'+(now-new Date(r.at)>120000?' (kaçırılmıştı)':'')+': '+r.t);note(r.t)}});
+  if(ch){saveAll();render()}}
+$('#ntf').onclick=async()=>{if(!window.Notification)return add('s','Bu tarayıcı bildirimleri desteklemiyor.');
+  const p=await Notification.requestPermission();openP();add('s',p==='granted'?'Bildirimler açıldı.':'Bildirim izni verilmedi.')};
+let summing=false;
+async function summarize(){
+  try{
+    const part=hist.slice(-Math.min(mem.pend,40)).map(m=>(m.role==='user'?'Kullanıcı: ':'Nova: ')+m.content).join('\n');
+    const r=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+cfg.key},
+      body:JSON.stringify({model:cfg.model,max_completion_tokens:1500,messages:[{role:'system',content:'Eski özeti ve yeni konuşmayı birleştirip en fazla 150 kelimelik güncel bir özet yaz (Türkçe, düz metin). Sadece kalıcı olarak önemli konuları, kararları, bekleyen işleri ve kullanıcının durumunu yaz. Bilgi uydurma.'},{role:'user',content:'ESKİ ÖZET: '+(mem.sum||'yok')+'\n\nYENİ KONUŞMA:\n'+part}]})});
+    const j=await r.json();if(!r.ok)return;const t=(j.choices?.[0]?.message?.content||'').trim();
+    if(t){mem.sum=t;mem.pend=0;saveAll()}
+  }catch{}
+}
+async function ask(text){
+  if(busy||!text)return;
+  if(!cfg.key){add('s','Önce Ayarlar\'dan OpenAI API anahtarını gir.');openP('set');conv=false;return}
+  busy=true;speechSynthesis.cancel();add('u',text);hist.push({role:'user',content:text});state('think');
+  let msgs=hist.slice(-20);while(msgs.length&&msgs[0].role!=='user')msgs.shift();
+  try{
+    const r=await fetch('https://api.openai.com/v1/chat/completions',{method:'POST',headers:{'content-type':'application/json','authorization':'Bearer '+cfg.key},
+      body:JSON.stringify({model:cfg.model,max_completion_tokens:2000,stream:true,messages:[{role:'system',content:sys()},...msgs]})});
+    if(!r.ok){const j=await r.json().catch(()=>({}));throw new Error(j.error?.message||r.status)}
+    const rd=r.body.getReader(),dc=new TextDecoder();let buf='',full='',cut=0,bub=null,q=Promise.resolve();
+    const vis=()=>full.replace(/<islem[\s\S]*$/,'').replace(/<(i(s(l(e(m)?)?)?)?)?$/,'');
+    for(;;){const {done,value}=await rd.read();if(done)break;buf+=dc.decode(value,{stream:true});
+      const ls=buf.split('\n');buf=ls.pop();
+      for(const l of ls){if(!l.startsWith('data:'))continue;const pl=l.slice(5).trim();if(pl==='[DONE]')continue;
+        try{const d=JSON.parse(pl).choices?.[0]?.delta?.content;if(d)full+=d}catch{}}
+      const v=vis();
+      if(v.trim()){if(!bub){bub=add('n','');if(!cfg.voice)state()}bub.textContent=v;bub.scrollIntoView({block:'end'});
+        if(cfg.voice){let k;while((k=v.slice(cut).search(/[.!?…]\s|\n/))>=0){const e=cut+k+1;q=speak(v.slice(cut,e));cut=e}}}}
+    const t=vis().trim(),m=full.match(/<islem>([\s\S]*?)<\/islem>/);
+    if(!bub&&t)bub=add('n',t);
+    if(cfg.voice&&vis().slice(cut).trim())q=speak(vis().slice(cut));
+    let res=[];if(m){try{res=run(JSON.parse(m[1]))}catch{res=['İşlem bloğu okunamadı, kayıt yapılmadı.']}}
+    hist.push({role:'assistant',content:t||res.join(' ')||'Tamam.'});hist=hist.slice(-60);mem.pend+=2;saveAll();
+    if(!t&&!res.length)add('n','Tamam.');res.forEach(x=>add('s',x));busy=false;
+    if(mem.pend>=10&&!summing){summing=true;summarize().finally(()=>{summing=false;render()})}
+    if(cfg.voice&&t)await q;
+    state();if(conv&&cfg.auto)listen();
+  }catch(e){hist.pop();saveAll();busy=false;conv=false;state();add('s','Hata: '+e.message)}
+}
+
+/* ---------- ses ---------- */
+function speak(t){
+  return new Promise(res=>{
+    const u=new SpeechSynthesisUtterance(t.replace(/[*_#`>~]/g,''));u.lang='tr-TR';u.rate=cfg.rate;
+    const v=speechSynthesis.getVoices().find(v=>v.lang&&v.lang.toLowerCase().startsWith('tr'));if(v)u.voice=v;
+    u.onstart=()=>state('speak');u.onend=u.onerror=()=>res();speechSynthesis.speak(u);
+  });
+}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+function listen(){
+  if(!SR){add('s','Bu tarayıcı konuşma tanımayı desteklemiyor. Chrome kullan ya da yazarak konuş.');conv=false;return}
+  speechSynthesis.cancel();rec=new SR();rec.lang='tr-TR';rec.interimResults=true;let fin='';
+  rec.onstart=()=>{state('listen');$('#mic').classList.add('on')};
+  rec.onresult=e=>{fin=[...e.results].map(r=>r[0].transcript).join('');$('#in').value=fin};
+  rec.onerror=e=>{if(e.error==='not-allowed'){add('s','Mikrofon izni verilmedi.');conv=false}};
+  rec.onend=()=>{$('#mic').classList.remove('on');const t=fin.trim();$('#in').value='';rec=null;
+    if(t)ask(t);else{conv=false;state()}};
+  try{rec.start()}catch{}
+}
+$('#mic').onclick=()=>{
+  if(rec){conv=false;rec.stop();return}
+  if(busy||speechSynthesis.speaking){conv=false;speechSynthesis.cancel();state();return}
+  conv=true;listen();
+};
+$('#in').onkeydown=e=>{if(e.key==='Enter'){const t=e.target.value.trim();e.target.value='';conv=false;ask(t)}};
+speechSynthesis.onvoiceschanged=()=>{};
+
+/* ---------- başlangıç ---------- */
+hist.slice(-12).forEach(m=>add(m.role==='user'?'u':'n',m.content));
+if(!hist.length)add('s','Merhaba, ben Nova. Mikrofona basıp konuşabilir ya da yazabilirsin.');
+if(!cfg.key)openP('set');
+setInterval(tick,25000);tick();
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
