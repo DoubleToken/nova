@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Nova</title>
+<title>Nova v4-2</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#070b16">
 <link rel="icon" href="icon-192.png">
@@ -309,13 +309,14 @@ function merge(l,s){
   return {...s,...l,goals:u(l.goals,s.goals),tasks:u(l.tasks,s.tasks),rem:u(l.rem,s.rem),facts:un(l.facts,s.facts),props:un(l.props,s.props),log:[...(s.log||[]),...(l.log||[])].slice(-30)};
 }
 async function sync(){
-  if(!cfg.code||syncing)return;syncing=true;
+  if(!cfg.code||syncing||busy)return;syncing=true;
   try{
     const {data,v}=await api('GET','/api/state');const empty=!data||!Object.keys(data).length;
     if(!empty&&v>cfg.sv){
-      const {hist:h,...sd}=data;
+      const {hist:h,...sd}=data;const hb=JSON.stringify(hist);
       if(dirty){mem=Object.assign(E(),merge(mem,sd));if(h&&!hist.length)hist=h}else{mem=Object.assign(E(),sd);if(h)hist=h}
       sv('nova_mem',mem);sv('nova_hist',hist);render();
+      if(JSON.stringify(hist)!==hb)renderChat();
     }
     if(empty||dirty){const r=await api('PUT','/api/state',{data:snap()});cfg.sv=r.v;dirty=false;sv('nova_dirty',false)}else cfg.sv=v;
     sv('nova_cfg',cfg);ST('Senkron tamam: '+new Date().toLocaleTimeString('tr-TR'));
@@ -339,12 +340,13 @@ $('#y-push').onclick=async()=>{try{
 $('#y-test').onclick=async()=>{try{const r=await api('POST','/api/test',{});ST('Test gönderildi. Cihaz: '+r.cihaz+', sunucu cevabı: '+JSON.stringify(r.sonuc)+' (201 = kabul edildi)')}catch(e){ST('Hata: '+e.message)}};
 
 /* ---------- başlangıç ---------- */
-hist.slice(-12).forEach(m=>add(m.role==='user'?'u':'n',m.content));
-if(!hist.length)add('s','Merhaba, ben Nova. Mikrofona basıp konuşabilir ya da yazabilirsin.');
+function renderChat(){$('#chat').innerHTML='';hist.slice(-12).forEach(m=>add(m.role==='user'?'u':'n',m.content));
+  if(!hist.length)add('s','Merhaba, ben Nova. Mikrofona basıp konuşabilir ya da yazabilirsin.')}
+renderChat();
 if(!cfg.key)openP('set');
 setInterval(tick,25000);tick();
 if(cfg.code)sync();
-setInterval(()=>{if(!document.hidden&&cfg.code)sync()},60000);
+setInterval(()=>{if(!document.hidden&&cfg.code)sync()},8000);window.addEventListener('focus',()=>{if(cfg.code)sync()});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cfg.code)sync()});
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 </script>
